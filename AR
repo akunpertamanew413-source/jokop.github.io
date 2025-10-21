@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Master Area & Daftar Piutang & Pelunasan</title>
+  <style>
+    :root{--bg:#f7fafc;--card:#ffffff;--muted:#6b7280;--accent:#0f172a;--primary:#2563eb}
+    *{box-sizing:border-box}
+    body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial;margin:0;background:var(--bg);color:var(--accent);padding:20px}
+    .container{max-width:1200px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    nav{margin-bottom:20px;display:flex;gap:10px}
+    nav button{padding:8px 14px;border:0;border-radius:8px;cursor:pointer;background:#0b69ff;color:#fff;transition:all .15s}
+    nav button:hover{background:var(--primary);opacity:0.95}
+    nav button.ghost{background:transparent;color:var(--accent);border:1px solid #e6e9ee}
+    .active{background:#2563eb;color:#fff!important}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(15,23,42,0.06)}
+    table{width:100%;border-collapse:collapse;margin-top:8px}
+    th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #f0f2f5}
+    th{font-size:13px;color:var(--muted)}
+    .small{font-size:13px;color:var(--muted)}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    input[type=file]{display:none}
+    button{cursor:pointer}
+    .notice{margin-top:10px;font-size:13px;color:green}
+    /* Modal (kept for piutang edit modal earlier) */
+    .modal-bg{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.4);display:none;align-items:center;justify-content:center;z-index:1000}
+    .modal{background:#fff;padding:20px;border-radius:10px;max-width:500px;width:90%;box-shadow:0 4px 10px rgba(0,0,0,0.1)}
+    .modal h3{margin-top:0;margin-bottom:10px}
+    .modal label{display:block;margin-top:10px;font-size:14px;color:var(--muted)}
+    .modal input{width:100%;padding:6px 8px;margin-top:4px;border:1px solid #ccc;border-radius:6px}
+    .modal .actions{margin-top:16px;display:flex;justify-content:flex-end;gap:10px}
+    /* Form Pelunasan */
+    .form-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+    .field{flex:1;min-width:140px}
+    label.small{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type=date],input[type=number],input[type=text],select{width:100%;padding:8px;border-radius:6px;border:1px solid #ddd}
+    .actions-row{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+    .btn-primary{background:#2563eb;color:#fff;border:0;padding:8px 12px;border-radius:8px}
+    .btn-ghost{background:transparent;border:1px solid #e6e9ee;padding:8px 12px;border-radius:8px}
+    /* save indicator */
+    .saved-indicator{position:fixed;right:16px;bottom:16px;background:#0f172a;color:#fff;padding:8px 12px;border-radius:8px;box-shadow:0 6px 18px rgba(15,23,42,0.12);display:none;z-index:2000}
+    @media(max-width:800px){.form-row{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Master Data</h1>
+      <div class="small">Area · Daftar Piutang · Input Form Pelunasan</div>
+    </header>
+
+    <nav>
+      <button id="tabArea" class="active">Master Area</button>
+      <button id="tabPiutang" class="ghost">Daftar Piutang</button>
+      <button id="tabPelunasan" class="ghost">Input Form Pelunasan</button>
+    </nav>
+
+    <!-- Area -->
+    <div id="areaSection" class="card">
+      <h3>Master Area — Bojonegoro · Tuban · Gresik · Lamongan</h3>
+      <table>
+        <thead><tr><th>#</th><th>Nama Area</th><th>Tipe</th><th>Provinsi</th><th>Keterangan</th></tr></thead>
+        <tbody id="areaBody">
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Piutang -->
+    <div id="piutangSection" class="card" style="display:none">
+      <h3>Daftar Piutang</h3>
+      <div class="controls">
+        <button id="btnAddPiutang">+ Tambah</button>
+        <button id="btnExportPiutang" class="btn-ghost">Export CSV</button>
+        <label class="btn-ghost" style="cursor:pointer;padding:8px 12px;border-radius:8px">Import CSV<input type="file" id="fileImportPiutang" accept="text/csv" style="display:none"></label>
+      </div>
+      <div id="piutangTableWrap">
+        <table>
+          <thead>
+            <tr><th>Cust</th><th>Nama Customer</th><th>Sales</th><th>Nama Sales</th><th>Area</th><th>No. Faktur</th><th>No. SO</th><th>Tgl Faktur</th><th>Saldo Awal</th><th>Pelunasan</th><th>Sisa</th><th>Aksi</th></tr>
+          </thead>
+          <tbody id="piutangBody"></tbody>
+        </table>
+      </div>
+      <div id="noticePiutang" class="notice"></div>
+    </div>
+
+    <!-- Pelunasan -->
+    <div id="pelunasanSection" class="card" style="display:none">
+      <h3>Input Form Pelunasan</h3>
+      <div class="controls">
+        <button id="btnExportPelunasan" class="btn-ghost">Export Pelunasan CSV</button>
+        <label class="btn-ghost" style="cursor:pointer;padding:8px 12px;border-radius:8px">Import Pelunasan CSV<input type="file" id="fileImportPelunasan" accept="text/csv" style="display:none"></label>
+      </div>
+
+      <form id="pelunasanForm">
+        <div class="form-row">
+          <div class="field"><label class="small">Tanggal</label><input type="date" id="pl_tanggal" required></div>
+          <div class="field"><label class="small">No. Faktur</label>
+            <input list="fakturList" id="pl_faktur" placeholder="Pilih atau ketik nomor faktur" required>
+            <datalist id="fakturList"></datalist>
+          </div>
+          <div class="field"><label class="small">Nama Customer</label><input type="text" id="pl_namacust" readonly></div>
+        </div>
+
+        <div class="form-row">
+          <div class="field"><label class="small">Nama Sales</label><input type="text" id="pl_namasales" readonly></div>
+          <div class="field"><label class="small">No. BG/TF</label><input type="text" id="pl_nobg"></div>
+          <div class="field"><label class="small">Tanggal TF/BG</label><input type="date" id="pl_tglbg"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="field"><label class="small">Nilai Bayar</label><input type="number" id="pl_nilaibayar" min="0" step="1" required></div>
+          <div class="field"><label class="small">Sisa (dari Daftar Piutang)</label><input type="number" id="pl_sisa" readonly></div>
+          <div class="field"><label class="small">Selisih (Total Bayar utk faktur - Sisa)</label><input type="number" id="pl_selisih" readonly></div>
+        </div>
+
+        <div class="form-row">
+          <div class="field"><label class="small">Keterangan</label><input type="text" id="pl_keterangan"></div>
+          <input type="hidden" id="pl_editIndex">
+        </div>
+
+        <div class="actions-row">
+          <button type="button" id="pl_reset" class="btn-ghost">Reset</button>
+          <button type="submit" class="btn-primary">Simpan Pelunasan</button>
+        </div>
+      </form>
+
+      <div id="noticePelunasan" class="notice"></div>
+
+      <h4 style="margin-top:16px">Daftar Pelunasan</h4>
+      <div style="overflow:auto;max-height:360px;margin-top:8px">
+        <table>
+          <thead>
+            <tr>
+              <th>Tanggal</th><th>No. Faktur</th><th>Nama Customer</th><th>Nama Sales</th><th>No. BG/TF</th><th>Tanggal TF/BG</th><th>Nilai Bayar</th><th>Sisa</th><th>Selisih</th><th>Keterangan</th><th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="pelunasanBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="saved-indicator" id="savedIndicator">💾 Data otomatis tersimpan</div>
+
+  <!-- Modal for Piutang add/edit -->
+  <div class="modal-bg" id="modalBg">
+    <div class="modal" id="modalBox">
+      <h3 id="modalTitle">Tambah Piutang</h3>
+      <form id="piutangForm">
+        <input type="hidden" id="pi_editIndex">
+        <label>Cust (kode)<br><input id="pi_cust" type="text" required></label>
+        <label>Nama Customer<br><input id="pi_custName" type="text" required></label>
+        <label>Sales (kode)<br><input id="pi_sales" type="text" required></label>
+        <label>Nama Sales<br><input id="pi_salesName" type="text" required></label>
+        <label>Area<br><input id="pi_area" type="text" required></label>
+        <label>No. Faktur<br><input id="pi_faktur" type="text" required></label>
+        <label>No. SO<br><input id="pi_so" type="text"></label>
+        <label>Tgl Faktur<br><input id="pi_tgl" type="date"></label>
+        <label>Saldo Awal<br><input id="pi_saldo" type="number" min="0" step="1" value="0"></label>
+        <label>Pelunasan<br><input id="pi_pelunasan" type="number" min="0" step="1" value="0"></label>
+        <div class="actions" style="text-align:right">
+          <button type="button" id="pi_cancel" class="btn-ghost">Batal</button>
+          <button type="submit" class="btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // --- Basic Tabs ---
+    const tabArea = document.getElementById('tabArea');
+    const tabPiutang = document.getElementById('tabPiutang');
+    const tabPelunasan = document.getElementById('tabPelunasan');
+    const areaSection = document.getElementById('areaSection');
+    const piutangSection = document.getElementById('piutangSection');
+    const pelunasanSection = document.getElementById('pelunasanSection');
+
+    tabArea.onclick = ()=>{ showSection('area'); };
+    tabPiutang.onclick = ()=>{ showSection('piutang'); };
+    tabPelunasan.onclick = ()=>{ showSection('pelunasan'); };
+
+    function showSection(name){
+      tabArea.classList.remove('active'); tabPiutang.classList.remove('active'); tabPelunasan.classList.remove('active');
+      areaSection.style.display='none'; piutangSection.style.display='none'; pelunasanSection.style.display='none';
+      if(name==='area'){ tabArea.classList.add('active'); areaSection.style.display='block'; }
+      if(name==='piutang'){ tabPiutang.classList.add('active'); piutangSection.style.display='block'; }
+      if(name==='pelunasan'){ tabPelunasan.classList.add('active'); pelunasanSection.style.display='block'; }
+    }
+
+    // --- Storage keys & helpers ---
+    const STORAGE_KEY = 'master_app_v1';
+    function saveAll(){
+      const payload = { areaData, piutangData, pelunasanData };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      showSavedIndicator();
+    }
+    function loadAll(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return false;
+        const parsed = JSON.parse(raw);
+        if(parsed.areaData) areaData = parsed.areaData;
+        if(parsed.piutangData) piutangData = parsed.piutangData;
+        if(parsed.pelunasanData) pelunasanData = parsed.pelunasanData;
+        return true;
+      }catch(e){ console.error('Failed to load data', e); return false; }
+    }
+
+    function showSavedIndicator(){
+      const el = document.getElementById('savedIndicator');
+      el.style.display = 'block';
+      clearTimeout(window._saveIndicatorTimer);
+      window._saveIndicatorTimer = setTimeout(()=>{ el.style.display = 'none'; }, 2200);
+    }
+
+    // --- Data stores (in-memory) ---
+    let areaData = [
+      {id:1, name:'Bojonegoro', type:'Kabupaten', province:'Jawa Timur', note:'Area pusat: Bojonegoro'},
+      {id:2, name:'Tuban', type:'Kabupaten', province:'Jawa Timur', note:'Pelabuhan dan industri'},
+      {id:3, name:'Gresik', type:'Kabupaten', province:'Jawa Timur', note:'Industri, dekat Surabaya'},
+      {id:4, name:'Lamongan', type:'Kabupaten', province:'Jawa Timur', note:'Pertanian & pariwisata'}
+    ];
+
+    // piutangData contains original saldo & pelunasan for invoice-level
+    let piutangData = [
+      {cust:'C001',custName:'PT Maju Jaya',sales:'S001',salesName:'Andi',area:'Bojonegoro',faktur:'F001',so:'SO001',tgl:'2025-10-01',saldo:10000000,pelunasan:2000000},
+      {cust:'C002',custName:'CV Sejahtera',sales:'S002',salesName:'Budi',area:'Tuban',faktur:'F002',so:'SO002',tgl:'2025-10-10',saldo:7000000,pelunasan:3000000}
+    ];
+
+    // pelunasanData starts empty as requested
+    let pelunasanData = [];
+
+    // attempt to load saved data
+    loadAll();
+
+    // --- Helpers ---
+    const piutangBody = document.getElementById('piutangBody');
+    const pelunasanBody = document.getElementById('pelunasanBody');
+    const areaBody = document.getElementById('areaBody');
+    const fakturList = document.getElementById('fakturList');
+
+    function formatNum(n){ return Number(n).toLocaleString(); }
+
+    function renderArea(){
+      areaBody.innerHTML = '';
+      areaData.forEach(a=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${a.id}</td><td>${a.name}</td><td>${a.type}</td><td>${a.province}</td><td>${a.note}</td>`;
+        areaBody.appendChild(tr);
+      });
+    }
+
+    function getPiutangByFaktur(faktur){
+      return piutangData.find(p => p.faktur === faktur) || null;
+    }
+
+    function getPiutangSisa(faktur){
+      const p = getPiutangByFaktur(faktur);
+      if(!p) return 0;
+      const s = (isNaN(parseFloat(p.saldo))?0:parseFloat(p.saldo)) - (isNaN(parseFloat(p.pelunasan))?0:parseFloat(p.pelunasan));
+      return s;
+    }
+
+    function updateFakturDatalist(){
+      fakturList.innerHTML = '';
+      const unique = Array.from(new Set(piutangData.map(p => p.faktur)));
+      unique.forEach(f => { const opt = document.createElement('option'); opt.value = f; fakturList.appendChild(opt); });
+    }
+
+    function renderPiutang(){
+      piutangBody.innerHTML = '';
+      piutangData.forEach(p=>{
+        const sisa = getPiutangSisa(p.faktur);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${p.cust}</td><td>${p.custName}</td><td>${p.sales}</td><td>${p.salesName}</td><td>${p.area}</td><td>${p.faktur}</td><td>${p.so}</td><td>${p.tgl}</td><td>${formatNum(p.saldo)}</td><td>${formatNum(p.pelunasan)}</td><td>${formatNum(sisa)}</td><td><button data-act='edit-pi' data-f='${p.faktur}'>Edit</button> <button class='btn-ghost' data-act='del-pi' data-f='${p.faktur}'>Hapus</button></td>`;
+        piutangBody.appendChild(tr);
+      });
+      updateFakturDatalist();
+    }
+
+    // --- Pelunasan logic ---
+    const plForm = document.getElementById('pelunasanForm');
+    const pl_tanggal = document.getElementById('pl_tanggal');
+    const pl_faktur = document.getElementById('pl_faktur');
+    const pl_namacust = document.getElementById('pl_namacust');
+    const pl_namasales = document.getElementById('pl_namasales');
+    const pl_nobg = document.getElementById('pl_nobg');
+    const pl_tglbg = document.getElementById('pl_tglbg');
+    const pl_nilaibayar = document.getElementById('pl_nilaibayar');
+    const pl_sisa = document.getElementById('pl_sisa');
+    const pl_selisih = document.getElementById('pl_selisih');
+    const pl_keterangan = document.getElementById('pl_keterangan');
+    const pl_editIndex = document.getElementById('pl_editIndex');
+    const noticePelunasan = document.getElementById('noticePelunasan');
+    const pl_reset = document.getElementById('pl_reset');
+
+    // set tanggal default to today
+    function setToday(el){ const d = new Date(); el.value = d.toISOString().slice(0,10); }
+    setToday(pl_tanggal);
+
+    // when faktur changes, update sisa, nama customer, nama sales and selisih
+    pl_faktur.addEventListener('change', ()=>{
+      const fakt = pl_faktur.value;
+      const p = getPiutangByFaktur(fakt);
+      if(p){ pl_namacust.value = p.custName; pl_namasales.value = p.salesName; } else { pl_namacust.value = ''; pl_namasales.value = ''; }
+      const sisa = getPiutangSisa(fakt);
+      pl_sisa.value = isNaN(sisa)?0:sisa;
+      updateSelisihPreview();
+    });
+
+    function totalBayarForFaktur(faktur){
+      return pelunasanData.reduce((sum,item)=> sum + ((item.faktur===faktur)?(isNaN(parseFloat(item.nilaibayar))?0:parseFloat(item.nilaibayar)):0), 0);
+    }
+
+    function updateSelisihPreview(){
+      const faktur = pl_faktur.value;
+      const entered = isNaN(parseFloat(pl_nilaibayar.value))?0:parseFloat(pl_nilaibayar.value);
+      let totalExisting = totalBayarForFaktur(faktur);
+      const editIdx = pl_editIndex.value;
+      if(editIdx !== ''){
+        const idx = Number(editIdx);
+        if(pelunasanData[idx] && pelunasanData[idx].faktur === faktur){
+          totalExisting -= isNaN(parseFloat(pelunasanData[idx].nilaibayar))?0:parseFloat(pelunasanData[idx].nilaibayar);
+        }
+      }
+      const totalWithEntered = totalExisting + entered;
+      const sisa = getPiutangSisa(faktur);
+      const selisih = totalWithEntered - (isNaN(sisa)?0:sisa);
+      pl_selisih.value = isNaN(selisih)?0:selisih;
+    }
+
+    pl_nilaibayar.addEventListener('input', updateSelisihPreview);
+
+    plForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      const data = {
+        tanggal: pl_tanggal.value || new Date().toISOString().slice(0,10),
+        faktur: pl_faktur.value.trim(),
+        namacust: pl_namacust.value.trim(),
+        namasales: pl_namasales.value.trim(),
+        nobg: pl_nobg.value.trim(),
+        tglbg: pl_tglbg.value || '',
+        nilaibayar: isNaN(parseFloat(pl_nilaibayar.value))?0:parseFloat(pl_nilaibayar.value),
+        sisa: isNaN(parseFloat(pl_sisa.value))?0:parseFloat(pl_sisa.value),
+        selisih: isNaN(parseFloat(pl_selisih.value))?0:parseFloat(pl_selisih.value),
+        keterangan: pl_keterangan.value.trim()
+      };
+
+      if(!data.faktur){ alert('No. Faktur wajib diisi'); return; }
+
+      if(pl_editIndex.value===''){
+        // add
+        pelunasanData.push(data);
+        showNoticePelunasan('Data pelunasan berhasil ditambahkan.');
+      } else {
+        // edit
+        const idx = Number(pl_editIndex.value);
+        pelunasanData[idx] = data;
+        showNoticePelunasan('Data pelunasan berhasil diperbarui.');
+      }
+
+      // after add/edit, ensure selisih recalculated for this faktur across all rows
+      recalcSelisihForFaktur(data.faktur);
+      renderPelunasan();
+      resetPlForm();
+      saveAll();
+    });
+
+    function recalcSelisihForFaktur(faktur){
+      const baseSisa = getPiutangSisa(faktur);
+      const total = totalBayarForFaktur(faktur);
+      const newSelisih = total - (isNaN(baseSisa)?0:baseSisa);
+      // update selisih value for all pelunasan entries with this faktur
+      pelunasanData = pelunasanData.map(item=>{
+        if(item.faktur === faktur){ return { ...item, selisih: newSelisih }; }
+        return item;
+      });
+    }
+
+    function renderPelunasan(){
+      pelunasanBody.innerHTML = '';
+      pelunasanData.forEach((p,i)=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${p.tanggal}</td><td>${p.faktur}</td><td>${p.namacust}</td><td>${p.namasales}</td><td>${p.nobg}</td><td>${p.tglbg}</td><td>${formatNum(p.nilaibayar)}</td><td>${formatNum(p.sisa)}</td><td>${formatNum(p.selisih)}</td><td>${p.keterangan}</td><td><button data-act='edit' data-idx='${i}'>Edit</button> <button class='btn-ghost' data-act='del' data-idx='${i}'>Hapus</button></td>`;
+        pelunasanBody.appendChild(tr);
+      });
+    }
+
+    function resetPlForm(){
+      plForm.reset(); setToday(pl_tanggal); pl_sisa.value=''; pl_selisih.value=''; pl_namacust.value=''; pl_namasales.value=''; pl_editIndex.value='';
+    }
+
+    pl_reset.addEventListener('click', resetPlForm);
+
+    pelunasanBody.addEventListener('click', e=>{
+      const b = e.target.closest('button'); if(!b) return;
+      const idx = Number(b.dataset.idx);
+      const act = b.dataset.act;
+      if(act==='del'){ if(confirm('Hapus data pelunasan ini?')){ const fakt = pelunasanData[idx].faktur; pelunasanData.splice(idx,1); // recalc selisih for that faktur
+          recalcSelisihForFaktur(fakt); renderPelunasan(); showNoticePelunasan('Data pelunasan dihapus.'); saveAll(); }
+      }
+      if(act==='edit'){ const p = pelunasanData[idx]; pl_editIndex.value = idx; pl_tanggal.value = p.tanggal; pl_faktur.value = p.faktur; pl_namacust.value = p.namacust; pl_namasales.value = p.namasales; pl_nobg.value = p.nobg; pl_tglbg.value = p.tglbg; pl_nilaibayar.value = p.nilaibayar; pl_sisa.value = p.sisa; pl_selisih.value = p.selisih; pl_keterangan.value = p.keterangan; updateSelisihPreview(); }
+    });
+
+    function showNoticePelunasan(msg){ noticePelunasan.textContent = msg; setTimeout(()=>noticePelunasan.textContent='',3500); }
+
+    // --- Export / Import Pelunasan CSV ---
+    document.getElementById('btnExportPelunasan').addEventListener('click', ()=>{
+      const keys=['tanggal','faktur','namacust','namasales','nobg','tglbg','nilaibayar','sisa','selisih','keterangan'];
+      const csv=[keys.join(',')];
+      pelunasanData.forEach(o=>csv.push(keys.map(k=>`"${(o[k] === undefined ? '' : String(o[k]))}"`).join(',')));
+      const blob=new Blob([csv.join('\n')],{type:'text/csv'});
+      const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='pelunasan.csv'; a.click(); URL.revokeObjectURL(url); showNoticePelunasan('Export pelunasan berhasil');
+    });
+
+    document.getElementById('fileImportPelunasan').addEventListener('change', async e=>{
+      const f = e.target.files[0]; if(!f) return; const text = await f.text(); const lines = text.trim().split(/\r?\n/).slice(1);
+      const parsed = lines.map(l=>{
+        // basic CSV split — remove surrounding quotes
+        const cols = l.split(',').map(c=>c.replace(/^"|"$/g, ''));
+        return {
+          tanggal: cols[0]||'', faktur: cols[1]||'', namacust: cols[2]||'', namasales: cols[3]||'', nobg: cols[4]||'', tglbg: cols[5]||'', nilaibayar: isNaN(parseFloat(cols[6]))?0:parseFloat(cols[6]), sisa: isNaN(parseFloat(cols[7]))?0:parseFloat(cols[7]), selisih: isNaN(parseFloat(cols[8]))?0:parseFloat(cols[8]), keterangan: cols[9]||''
+        };
+      });
+      pelunasanData = parsed;
+      // recalc selisih per faktur to ensure consistency
+      const fakturSet = Array.from(new Set(pelunasanData.map(p=>p.faktur)));
+      fakturSet.forEach(f=>recalcSelisihForFaktur(f));
+      renderPelunasan(); showNoticePelunasan('Import pelunasan berhasil'); e.target.value=''; saveAll();
+    });
+
+    // --- Piutang add/edit modal ---
+    const modalBgEl = document.getElementById('modalBg');
+    const piutangForm = document.getElementById('piutangForm');
+    const pi_cancel = document.getElementById('pi_cancel');
+    const pi_editIndex = document.getElementById('pi_editIndex');
+    const modalTitleEl = document.getElementById('modalTitle');
+
+    document.getElementById('btnAddPiutang').addEventListener('click', ()=>{
+      openPiutangModal();
+    });
+
+    function openPiutangModal(edit=false,faktur=null){
+      modalBgEl.style.display='flex';
+      if(edit && faktur){ modalTitleEl.textContent = 'Edit Piutang'; const p = getPiutangByFaktur(faktur); if(p){ pi_editIndex.value = faktur; document.getElementById('pi_cust').value = p.cust; document.getElementById('pi_custName').value = p.custName; document.getElementById('pi_sales').value = p.sales; document.getElementById('pi_salesName').value = p.salesName; document.getElementById('pi_area').value = p.area; document.getElementById('pi_faktur').value = p.faktur; document.getElementById('pi_so').value = p.so; document.getElementById('pi_tgl').value = p.tgl; document.getElementById('pi_saldo').value = p.saldo; document.getElementById('pi_pelunasan').value = p.pelunasan; } }
+      else { modalTitleEl.textContent = 'Tambah Piutang'; pi_editIndex.value = ''; document.getElementById('pi_cust').value=''; document.getElementById('pi_custName').value=''; document.getElementById('pi_sales').value=''; document.getElementById('pi_salesName').value=''; document.getElementById('pi_area').value=''; document.getElementById('pi_faktur').value=''; document.getElementById('pi_so').value=''; document.getElementById('pi_tgl').value=''; document.getElementById('pi_saldo').value=0; document.getElementById('pi_pelunasan').value=0; }
+    }
+    pi_cancel.addEventListener('click', ()=> modalBgEl.style.display='none');
+    modalBgEl.addEventListener('click', e=>{ if(e.target===modalBgEl) modalBgEl.style.display='none'; });
+
+    piutangForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      const obj = {
+        cust: document.getElementById('pi_cust').value.trim(),
+        custName: document.getElementById('pi_custName').value.trim(),
+        sales: document.getElementById('pi_sales').value.trim(),
+        salesName: document.getElementById('pi_salesName').value.trim(),
+        area: document.getElementById('pi_area').value.trim(),
+        faktur: document.getElementById('pi_faktur').value.trim(),
+        so: document.getElementById('pi_so').value.trim(),
+        tgl: document.getElementById('pi_tgl').value || '',
+        saldo: isNaN(parseFloat(document.getElementById('pi_saldo').value))?0:parseFloat(document.getElementById('pi_saldo').value),
+        pelunasan: isNaN(parseFloat(document.getElementById('pi_pelunasan').value))?0:parseFloat(document.getElementById('pi_pelunasan').value)
+      };
+      if(pi_editIndex.value===''){
+        // add new
+        piutangData.push(obj);
+        showNotice('Piutang ditambahkan');
+      } else {
+        // edit existing by faktur
+        const idx = piutangData.findIndex(p=>p.faktur===pi_editIndex.value);
+        if(idx>=0){ piutangData[idx] = obj; showNotice('Piutang diperbarui'); }
+      }
+      renderPiutang(); updateFakturDatalist(); modalBgEl.style.display='none'; saveAll();
+    });
+
+    // handle piutang table actions (edit/delete)
+    piutangBody.addEventListener('click', e=>{
+      const b = e.target.closest('button'); if(!b) return;
+      const act = b.dataset.act;
+      const fakt = b.dataset.f;
+      if(act==='del-pi'){ if(confirm('Hapus data piutang (berdampak pada sisa)?')){ const idx = piutangData.findIndex(p=>p.faktur===fakt); if(idx>=0){ piutangData.splice(idx,1); renderPiutang(); updateFakturDatalist(); saveAll(); showNotice('Piutang dihapus'); } } }
+      if(act==='edit-pi'){ openPiutangModal(true,fakt); }
+    });
+
+    function showNotice(msg){ document.getElementById('noticePiutang').textContent = msg; setTimeout(()=>document.getElementById('noticePiutang').textContent = '',3000); }
+
+    // --- Export / Import Piutang (simple) ---
+    document.getElementById('btnExportPiutang').addEventListener('click', ()=>{
+      const keys=['cust','custName','sales','salesName','area','faktur','so','tgl','saldo','pelunasan'];
+      const csv=[keys.join(',')];
+      piutangData.forEach(o=>csv.push(keys.map(k=>`"${o[k]}"`).join(',')));
+      const blob=new Blob([csv.join('\n')],{type:'text/csv'});
+      const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='daftar_piutang.csv'; a.click(); URL.revokeObjectURL(url); showNotice('Export CSV berhasil');
+    });
+
+    document.getElementById('fileImportPiutang').addEventListener('change', async e=>{
+      const f = e.target.files[0]; if(!f) return; const text = await f.text(); const lines = text.trim().split(/\r?\n/).slice(1);
+      piutangData = lines.map(l=>{
+        const cols = l.split(',').map(c=>c.replace(/^"|"$/g,''));
+        return { cust: cols[0]||'', custName: cols[1]||'', sales: cols[2]||'', salesName: cols[3]||'', area: cols[4]||'', faktur: cols[5]||'', so: cols[6]||'', tgl: cols[7]||'', saldo: isNaN(parseFloat(cols[8]))?0:parseFloat(cols[8]), pelunasan: isNaN(parseFloat(cols[9]))?0:parseFloat(cols[9]) };
+      });
+      renderPiutang(); updateFakturDatalist(); showNotice('Import CSV berhasil'); e.target.value=''; saveAll();
+    });
+
+    // initial render
+    renderArea(); renderPiutang(); renderPelunasan(); updateFakturDatalist();
+    // show default tab
+    showSection('area');
+
+  </script>
+</body>
+</html>
